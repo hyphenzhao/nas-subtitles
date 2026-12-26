@@ -15,6 +15,9 @@ if not (host.is_loopback or any(host in ipaddress.ip_network(net) for net in
 endpoint = f'ws://{host}:8421/v1/live'.encode()
 def packaged(file):
     data = file.read_bytes()
+    if file.name == 'README.md':
+        # The portable guide ends before the source-tree links and screenshots.
+        data = data.partition(b'<!-- repository-only -->')[0].rstrip() + b'\n'
     if file.name in ('config.js', 'README.md'):
         data = data.replace(b'ws://127.0.0.1:8421/v1/live', endpoint)
     return data

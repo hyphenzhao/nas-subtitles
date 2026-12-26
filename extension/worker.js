@@ -9,9 +9,26 @@ const options = async () => {
   await trusted;
   return chrome.storage.local.get(LanConfig.defaults);
 };
-const tellTab = (s, type, data = {}) => chrome.tabs.sendMessage(
-  s.tabId, {target: 'overlay', id: s.id, type, ...data}, {documentId: s.documentId}
-);
+async function tellTab(s, type, data = {}) {
+  // A previous document may be frozen in the back/forward cache. Probe the
+  // current top frame without a transcript. Subtitle payloads remain pinned
+  // to the document where the user explicitly requested audio capture.
+  const probe = type === 'check';
+  const target = probe ? {frameId: 0} : {documentId: s.documentId};
+  let timer;
+  try {
+    const reply = await Promise.race([
+      chrome.tabs.sendMessage(s.tabId, {target: 'overlay', id: s.id, type, ...data}, target),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('原视频页没有响应')), type === 'end' ? 500 : 1800);
+      })
+    ]);
+    if (probe && (!reply?.active || reply.id !== s.id)) throw Error('视频页面已切换');
+    return reply;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const engine = (s, type, data = {}) =>
   chrome.runtime.sendMessage({target: 'engine', id: s.id, type, ...data});
 
@@ -54,7 +71,7 @@ async function start(tabId) {
   const s = {id: crypto.randomUUID(), tabId, status: 'starting'};
   // Validate the new page before interrupting translation on the old tab.
   try {
-    const [frame] = await chrome.scripting.executeScript({target: {tabId}, files: ['overlay.js']});
+    const [frame] = await chrome.scripting.executeScript({target: {tabId}, files: ['caption-timing.js', 'overlay.js']});
     s.documentId = frame.documentId;
   } catch {
     throw new Error('此页面不允许添加字幕。请在普通网页打开视频，再点击工具栏的声译图标。');
@@ -75,7 +92,7 @@ async function start(tabId) {
     } catch {
       throw new Error('无法获取此页音频。请关闭其他取音插件，回到视频页并重新点击声译。');
     }
-    const reply = await engine(s, 'start', {url, token, streamId});
+    const reply = await engine(s, 'start', {url, token, streamId, pace: LanConfig.preferences(data).pace});
     if (!reply?.ok) throw new Error('音频处理未启动，请重新打开插件。');
   } catch (e) {
     await finish(s, e.message);
@@ -126,8 +143,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     const s = await state();
     if (!s) return;
     if (changes.url || changes.token) return finish(s);
-    if (changes.mode || changes.size) {
-      await tellTab(s, 'prefs', {prefs: LanConfig.preferences(await options())}).catch(() => finish(s));
+    if (changes.mode || changes.size || changes.pace) {
+      const prefs = LanConfig.preferences(await options());
+      if (changes.pace) {
+        try { await engine(s, 'pace', {pace: prefs.pace}); }
+        catch { return finish(s, '与音频处理的连接已断开。'); }
+      }
+      await tellTab(s, 'prefs', {prefs}).catch(() => finish(s));
     }
   });
 });

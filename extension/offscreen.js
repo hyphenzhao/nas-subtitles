@@ -84,6 +84,7 @@ async function begin(s, {streamId, url, token}) {
     await s.transport.connect();
     if (s !== current) return;
     s.ready = true;
+    consume(s, 'setPace', s.pace);
     s.lastAudio = performance.now();
     // While paused, keep the connection open without continuously sending silence.
     s.keepalive = setInterval(() => {
@@ -101,10 +102,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       message?.target !== 'engine') return;
   if (message.type === 'start') {
     stop(current);
-    current = {id: message.id, ready: false};
+    current = {id: message.id, ready: false, pace: message.pace};
     void begin(current, message);
   } else if (current && current.id === message.id) {
     if (message.type === 'stop') stop(current);
+    if (message.type === 'pace') {
+      current.pace = message.pace;
+      consume(current, 'setPace', current.pace);
+    }
     if (message.type === 'reset') {
       current.tap?.port.postMessage('reset');
       consume(current, 'reset');

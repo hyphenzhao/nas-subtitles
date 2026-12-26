@@ -61,6 +61,7 @@
       if (this.closed) return;
       if (!this.ready) {
         if (msg.type !== 'ready') return this.fail(msg.message || '服务暂不可用');
+        this.supportsPace = msg.pace === true;
         clearTimeout(this.timer); this.ready = true; this.accept(); return;
       }
       if (msg.type === 'subtitle' && msg.epoch !== this.epoch) return;
@@ -79,6 +80,10 @@
       }).catch(() => this.fail('音频传输中断')).finally(() => --this.pending);
     }
     sendAudio(buffer) { this.send(join(new Uint8Array([1]),buffer)); }
+    setPace(pace) {
+      // Older NAS versions can still be used. Their drafts are hidden in the overlay.
+      if (this.supportsPace) this.send(new Uint8Array([3, pace === 'live' ? 1 : 0]));
+    }
     reset() {
       if (this.ready && !this.closed) { ++this.epoch; this.send(new Uint8Array([2])); }
     }

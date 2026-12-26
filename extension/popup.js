@@ -44,9 +44,13 @@ function render() {
   $('stopOther').hidden = !session || mine;
   $('size').value = cfg.size;
   $('sizeLabel').textContent = cfg.size + ' px';
-  for (const b of document.querySelectorAll('[data-mode]')) {
-    b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
+  for (const key of ['pace', 'mode']) {
+    for (const b of document.querySelectorAll('[data-' + key + ']')) {
+      b.setAttribute('aria-pressed', String(b.dataset[key] === cfg[key]));
+    }
   }
+  $('paceHelp').textContent = cfg.pace === 'live' ?
+    '先显示初稿，听完后再修订。' : '等自然停顿再显示，长句分段翻译。';
   $('footerText').textContent = editing ? '配对码仅保存在此浏览器' :
     '加密传输  ·  ' + new URL(cfg.url).host;
 }
@@ -95,12 +99,14 @@ $('pair').onsubmit = async e => {
     $('toggle').focus();
   } catch (e) { alertUser(e.message); }
 };
-for (const button of document.querySelectorAll('[data-mode]')) {
-  button.onclick = () => {
-    cfg.mode = button.dataset.mode;
-    render();
-    chrome.storage.local.set({mode: cfg.mode});
-  };
+for (const key of ['pace', 'mode']) {
+  for (const button of document.querySelectorAll('[data-' + key + ']')) {
+    button.onclick = () => {
+      cfg[key] = button.dataset[key];
+      render();
+      chrome.storage.local.set({[key]: cfg[key]});
+    };
+  }
 }
 $('size').oninput = () => {
   cfg.size = Number($('size').value);

@@ -30,6 +30,16 @@
       </button>
       <button class="text" id="stopOther" hidden>停止另一页的翻译</button>
     </section>
+    <section class="pace">
+      <div class="row">
+        <label id="paceLabel">翻译节奏</label>
+        <div class="seg" role="group" aria-labelledby="paceLabel" aria-describedby="paceHelp">
+          <button type="button" data-pace="sentence" aria-pressed="true">整句优先</button>
+          <button type="button" data-pace="live" aria-pressed="false">实时草稿</button>
+        </div>
+      </div>
+      <p class="sub" id="paceHelp">等自然停顿再显示，长句分段翻译。</p>
+    </section>
     <div class="row">
       <label id="modeLabel">字幕显示</label>
       <div class="seg" role="group" aria-labelledby="modeLabel">

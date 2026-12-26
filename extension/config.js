@@ -1,6 +1,6 @@
 'use strict';
 globalThis.LanConfig = {
-  defaults: {url: 'ws://127.0.0.1:8421/v1/live', token: '', mode: 'both', size: 24},
+  defaults: {url: 'ws://127.0.0.1:8421/v1/live', token: '', mode: 'both', pace: 'sentence', size: 24},
   validate(rawUrl, rawToken) {
     let url;
     try { url = new URL(rawUrl.trim()); } catch {}
@@ -16,6 +16,7 @@ globalThis.LanConfig = {
     return {url: url.href, token};
   },
   preferences(data) {
-    return {mode: data.mode === 'zh' ? 'zh' : 'both', size: Math.min(40, Math.max(16, Number(data.size) || 24))};
+    return {pace: data.pace === 'live' ? 'live' : 'sentence',
+      mode: data.mode === 'zh' ? 'zh' : 'both', size: Math.min(40, Math.max(16, Number(data.size) || 24))};
   }
 };

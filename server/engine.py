@@ -34,12 +34,38 @@ _MARKER = re.compile(
 )
 
 
+# The multilingual OPUS checkpoint can turn isolated salutations into
+# unrelated phrases. Only match complete greetings, never part of a sentence.
+_PUNCTUATION = str.maketrans(",!?;:", "，！？；：")
+_GREETING = re.compile(
+    r"^(good (?:morning|afternoon|evening|night)|goodbye|bye|hello|hi|hey)"
+    r"(?:,? (everyone|everybody|all|folks))?[.!]*$", re.I)
+_GREETINGS = {
+    "good morning": "早上好", "good afternoon": "下午好", "good evening": "晚上好",
+    "good night": "晚安", "goodbye": "再见", "bye": "再见",
+    "hi": "你好", "hello": "你好", "hey": "嗨",
+}
+_BAD_TEXT = re.compile(r"[\ue000-\uf8ff\ufffd]")
+
+
+def _greeting(en: str) -> str:
+    match = _GREETING.fullmatch(en)
+    if match is None:
+        return ""
+    phrase = _GREETINGS[match[1].casefold()]
+    if match[2]:
+        phrase = "大家好" if phrase in ("你好", "嗨") else "大家" + phrase
+    return phrase + ("！" if en.endswith("!") else "。")
+
+
 def _clean_chinese(text: str) -> str:
     """Join CJK pieces, preserving spaces within embedded Latin phrases."""
     text = " ".join(text.split())
     text = re.sub(rf"(?<=[{_CJK}]) +(?=[{_CJK}])", "", text)
     text = re.sub(r" +(?=[，。！？；：、）》】」』,.!?;:])", "", text)
     text = re.sub(r"(?<=[（《【「『]) +", "", text)
+    text = re.sub(rf"(?<=[{_CJK}])([,!?;:])",
+                  lambda m: m[1].translate(_PUNCTUATION), text)
     return re.sub(rf"(?<=[，。！？；：、]) +(?=[{_CJK}])", "", text)
 
 
@@ -116,7 +142,17 @@ class Engine:
         en = " ".join(en.split())
         if not en:
             return ""
-        source = self._prefix + self._source.encode(en, out_type=str) + self._suffix
+        if greeting := _greeting(en):
+            return greeting
+        tokens = self._source.encode(en, out_type=str) + self._suffix
+        text = self._decode(self._prefix + tokens)
+        # Try the bilingual default only for a damaged result. Never show
+        # private-use glyphs. The overlay can fall back to the English source.
+        if self._prefix and (not text or _BAD_TEXT.search(text)):
+            text = self._decode(tokens)
+        return "" if _BAD_TEXT.search(text) else text
+
+    def _decode(self, source: list[str]) -> str:
         result = self._mt.translate_batch(
             [source], beam_size=3, num_hypotheses=1, max_input_length=512,
             max_decoding_length=min(192, max(24, 3 * len(source) + 8)),

@@ -19,7 +19,7 @@ def main():
     print('READY', flush=True)
     while header := sys.stdin.buffer.read(4):
         (size,) = struct.unpack('!I', header)
-        if not 0 < size <= 32000 * 7:
+        if not 0 < size <= 32000 * 10:
             raise ValueError('invalid audio length')
         audio = sys.stdin.buffer.read(size)
         if len(audio) != size:

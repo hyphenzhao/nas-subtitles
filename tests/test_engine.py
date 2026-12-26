@@ -42,17 +42,32 @@ class EngineTest(unittest.TestCase):
         self.engine._mt = Mock()
         self.engine._prefix = [">>cmn_Hans<<"]
         self.engine._suffix = ["</s>"]
-        self.engine._source.encode.return_value = ["▁Hello", "!"]
+        self.engine._source.encode.return_value = ["▁Wonderful", "!"]
         self.engine._mt.translate_batch.return_value = [
-            SimpleNamespace(hypotheses=[["<pad>", "你", "好", "！", "</s>"]])
+            SimpleNamespace(hypotheses=[["<pad>", "太", "棒", "了", "！", "</s>"]])
         ]
-        self.engine._target.decode.return_value = " 你 好 ！"
-        self.assertEqual(self.engine.translate("Hello!"), "你好！")
+        self.engine._target.decode.return_value = " 太 棒 了 ！"
+        self.assertEqual(self.engine.translate("Wonderful!"), "太棒了！")
         self.assertEqual(self.engine._mt.translate_batch.call_args.args[0],
-                         [[">>cmn_Hans<<", "▁Hello", "!", "</s>"]])
-        self.engine._target.decode.assert_called_once_with(["你", "好", "！"])
+                         [[">>cmn_Hans<<", "▁Wonderful", "!", "</s>"]])
+        self.engine._target.decode.assert_called_once_with(["太", "棒", "了", "！"])
+
+    def test_complete_greetings_only(self):
+        self.assertEqual(self.engine.translate("Good evening, everyone!"), "大家晚上好！")
+        self.assertEqual(self.engine.translate("Good night."), "晚安。")
+        self.engine._prefix = [">>cmn_Hans<<"]
+        self.engine._suffix = ["</s>"]
+        self.engine._source = Mock()
+        self.engine._source.encode.return_value = ["word"]
+        self.engine._decode = Mock(side_effect=["\ue6dd", "今天早上过得很愉快。"])
+        self.assertEqual(self.engine.translate("It was a good morning."), "今天早上过得很愉快。")
+        self.assertEqual(self.engine._decode.call_count, 2)
+        self.engine._decode.assert_called_with(["word", "</s>"])
+        self.engine._decode = Mock(return_value="\ufffd")
+        self.assertEqual(self.engine.translate("Test."), "")
 
     def test_chinese_spacing(self):
+        self.assertEqual(_clean_chinese("你好, 世界! 共 1,500 元。"), "你好，世界！共 1,500 元。")
         self.assertEqual(_clean_chinese(" 试 一 下 Mac OS ， 看 看 。"),
                          "试一下 Mac OS，看看。")
 

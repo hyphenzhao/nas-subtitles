@@ -22,7 +22,8 @@ from websockets.exceptions import ConnectionClosed
 from segments import Segmenter
 from protocol import Channel
 
-ROOT = Path(__file__).resolve().parent.parent
+APP = Path(__file__).resolve().parent
+ROOT = APP.parent
 # Deployment settings live beside the pairing file, outside source control.
 NETWORK_FILE = ROOT / 'run' / 'network.json'
 NETWORK = json.loads(NETWORK_FILE.read_text(encoding='utf-8')) if NETWORK_FILE.exists() else {}
@@ -59,7 +60,7 @@ class Inference:
         if probe.returncode or int(out.strip()) < 3200:
             raise MemoryError()
         self.proc = await asyncio.create_subprocess_exec(
-            sys.executable, '-B', '-u', str(ROOT / 'app' / 'worker.py'),
+            sys.executable, '-B', '-u', str(APP / 'worker.py'),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
         if await asyncio.wait_for(self.proc.stdout.readline(), 45) != b'READY\n':
             raise RuntimeError('model startup failed')
@@ -140,7 +141,7 @@ class Server:
             return
         self.active = True
         try:
-            await ws.send(secure.seal(dict(type='ready')))
+            await ws.send(secure.seal(dict(type='ready', pace=True)))
             await self.stream(ws, secure)
         except (ConnectionClosed, InvalidTag, asyncio.TimeoutError, ValueError):
             await ws.close(1008)
@@ -148,7 +149,7 @@ class Server:
             self.active = False
 
     async def stream(self, ws, secure):
-        segmenter = Segmenter()
+        segmenter = Segmenter(pace='sentence')
         epoch = 0
         # Only keep the latest hypothesis per sentence while the GPU warms up.
         pending = OrderedDict()
@@ -174,7 +175,7 @@ class Server:
                     if gen != epoch:
                         continue
                     result = await self.infer.run(clip.audio)
-                    if gen == epoch and result['en']:
+                    if gen == epoch and result['en'] and (clip.final or segmenter.pace == 'live'):
                         await ws.send(secure.seal(dict(type='subtitle', epoch=gen, id=clip.number,
                                                        final=clip.final, **result)))
             except ConnectionClosed:
@@ -202,9 +203,15 @@ class Server:
                     raise ValueError()
                 if data == b'\x02':
                     epoch += 1
-                    segmenter = Segmenter()
+                    segmenter = Segmenter(pace=segmenter.pace)
                     pending.clear()
                     available.clear()
+                elif data in (b'\x03\x00', b'\x03\x01'):
+                    # A display preference should never discard the current phrase.
+                    segmenter.pace = 'live' if data[1] else 'sentence'
+                    if segmenter.pace == 'sentence':
+                        for key in [k for k, c in pending.items() if not c.final]:
+                            del pending[key]
                 elif data[:1] == b'\x01' and len(data) % 2 and len(data) > 1:
                     for clip in segmenter.feed(data[1:]):
                         pending[epoch, clip.number] = clip
