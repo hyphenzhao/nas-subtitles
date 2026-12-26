@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "声译 · 实时双语字幕",
+  "description": "将当前标签页的英语音频加密发送至自己的局域网服务器，保留原声并在视频上显示中英字幕。",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "offscreen", "tabCapture"],
+  "icons": {"16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png"},
+  "background": {"service_worker": "worker.js"},
+  "action": {
+    "default_title": "声译 · 实时双语字幕",
+    "default_popup": "popup.html",
+    "default_icon": {"16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png"}
+  },
+  "commands": {
+    "_execute_action": {"suggested_key": {"default":"Alt+Shift+Y","mac":"Alt+Shift+Y"}},
+    "toggle-translation": {
+      "suggested_key": {"default":"Alt+Shift+U","mac":"Alt+Shift+U"},
+      "description": "开始或停止当前标签页的翻译"
+    }
+  }
+}

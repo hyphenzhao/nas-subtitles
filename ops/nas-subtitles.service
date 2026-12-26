@@ -1,0 +1,28 @@
+[Unit]
+Description=LAN English to Chinese live captions
+StartLimitIntervalSec=300
+StartLimitBurst=8
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/nas-subtitles
+ExecStart=%h/.local/share/nas-subtitles/venv/bin/python -Bu %h/.local/share/nas-subtitles/app/service.py
+Environment=LD_LIBRARY_PATH=%h/.local/share/nas-subtitles/venv/lib/python3.10/site-packages/nvidia/cudnn/lib:/usr/local/cuda/lib64
+Environment=HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 HF_HOME=%h/.local/share/nas-subtitles/cache/hf
+Environment=CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+Environment=CUDA_CACHE_PATH=%h/.local/share/nas-subtitles/cache/cuda
+Nice=10
+IOSchedulingClass=idle
+MemoryHigh=2500M
+MemoryMax=3500M
+TasksMax=80
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=12
+KillMode=mixed
+
+[Install]
+WantedBy=default.target
